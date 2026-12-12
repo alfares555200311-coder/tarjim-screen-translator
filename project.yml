@@ -1,0 +1,30 @@
+name: Tarjim
+options:
+  bundleIdPrefix: com.ahmed
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+targets:
+  Tarjim:
+    type: application
+    platform: iOS
+    sources:
+      - Tarjim
+    info:
+      path: Tarjim/Info.plist
+      properties:
+        CFBundleDisplayName: ترجم الشاشة
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSPhotoLibraryUsageDescription: لاختيار لقطة شاشة وترجمتها فوق النص الأصلي.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ahmed.tarjim
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_PREVIEWS: YES
