@@ -28,7 +28,7 @@ struct TranslateScreenIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try PendingImageStore.save(screenshot.data)
+        try PendingImageStore.save(screenshot.data, mode: .translate)
         return .result()
     }
 }
@@ -40,6 +40,12 @@ struct TarjimShortcuts: AppShortcutsProvider {
             phrases: ["Translate my screen with \(.applicationName)"],
             shortTitle: "Translate Screen",
             systemImageName: "character.bubble"
+        )
+        AppShortcut(
+            intent: AskScreenIntent(),
+            phrases: ["Ask AI about my screen with \(.applicationName)"],
+            shortTitle: "Ask AI About Screen",
+            systemImageName: "sparkles"
         )
     }
 }

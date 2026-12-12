@@ -12,12 +12,38 @@ struct ContentView: View {
     @State private var isWorking = false
     @State private var status = "اضغط الزر العائم في أي تطبيق، أو اختر لقطة شاشة من هنا."
     @State private var pickerItem: PhotosPickerItem?
+    @State private var askImage: UIImage?
 
     @State private var pendingBlocks: [TextBlock] = []
     @State private var translationConfiguration: TranslationSession.Configuration?
 
     var body: some View {
         NavigationStack {
+            if let askImage {
+                AskView(image: askImage) { self.askImage = nil }
+            } else {
+            mainView
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .translationTask(translationConfiguration) { session in
+            await translatePendingBlocks(with: session)
+        }
+        .onChange(of: pickerItem) { _, newItem in
+            Task {
+                guard let newItem,
+                      let data = try? await newItem.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { return }
+                await process(image)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { loadPendingScreenshot() }
+        }
+        .onAppear { loadPendingScreenshot() }
+    }
+
+    private var mainView: some View {
             VStack(spacing: 16) {
                 if let image = showOriginal ? originalImage : (translatedImage ?? originalImage) {
                     Image(uiImage: image)
@@ -51,6 +77,15 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderedProminent)
 
+                    if let originalImage {
+                        Button {
+                            askImage = originalImage
+                        } label: {
+                            Label("اسأل عن الشاشة", systemImage: "sparkles")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
                     if let translatedImage, let fileURL = export(translatedImage) {
                         ShareLink(item: fileURL) {
                             Label("مشاركة", systemImage: "square.and.arrow.up")
@@ -61,28 +96,17 @@ struct ContentView: View {
             }
             .padding()
             .navigationTitle("ترجم الشاشة")
-        }
-        .environment(\.layoutDirection, .rightToLeft)
-        .translationTask(translationConfiguration) { session in
-            await translatePendingBlocks(with: session)
-        }
-        .onChange(of: pickerItem) { _, newItem in
-            Task {
-                guard let newItem,
-                      let data = try? await newItem.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else { return }
-                await process(image)
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { loadPendingScreenshot() }
-        }
-        .onAppear { loadPendingScreenshot() }
     }
 
     private func loadPendingScreenshot() {
-        guard let image = PendingImageStore.loadAndClear() else { return }
-        Task { await process(image) }
+        guard let pending = PendingImageStore.loadAndClear() else { return }
+        if pending.mode == .ask {
+            originalImage = pending.image
+            askImage = pending.image
+        } else {
+            askImage = nil
+            Task { await process(pending.image) }
+        }
     }
 
     @MainActor
