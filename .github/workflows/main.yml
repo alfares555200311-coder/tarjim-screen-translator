@@ -1,0 +1,57 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for iPhone (unsigned, for sideload stores to re-sign)
+        run: |
+          xcodebuild \
+            -project Tarjim.xcodeproj \
+            -scheme Tarjim \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Tarjim.app Payload/
+          zip -r Tarjim-unsigned.ipa Payload
+          ls -lh Tarjim-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tarjim-unsigned-ipa
+          path: Tarjim-unsigned.ipa
+
+      - name: Publish IPA to a release (easy download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" Tarjim-unsigned.ipa \
+            --title "Tarjim IPA $TAG" \
+            --notes "Unsigned IPA. Install via a sideload store (e.g. Fast Plus) which re-signs it." \
+          || gh release upload "$TAG" Tarjim-unsigned.ipa --clobber
